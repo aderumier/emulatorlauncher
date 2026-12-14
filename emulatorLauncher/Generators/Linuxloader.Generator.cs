@@ -27,6 +27,10 @@ namespace EmulatorLauncher
         {
             SimpleLogger.Instance.Info("[Generator] Getting " + emulator + " path and executable name.");
 
+            // RGS: the custom arcade systems through the RGS linuxloader fork (Linuxloader.Rgs.cs)
+            if (IsRgsSystem(system))
+                return GenerateRgs(system, emulator, rom, resolution);
+
             string path = AppConfig.GetFullPath("linuxloader");
             _path = path;
 
@@ -331,6 +335,11 @@ namespace EmulatorLauncher
         public override PadToKey SetupCustomPadToKeyMapping(PadToKey mapping)
         {
             PadToKey.AddOrUpdateKeyMapping(mapping, "linuxloader", InputKey.hotkey | InputKey.start, "(%{CLOSE})");
+            PadToKey.AddOrUpdateKeyMapping(mapping, "linuxloader64", InputKey.hotkey | InputKey.start, "(%{CLOSE})");
+
+            // RGS: the Unity games' own launchers, started (and waited for) by linuxloader.exe
+            foreach (var unityLauncher in new[] { "Nerf", "mcoc2", "fnfmega" })
+                PadToKey.AddOrUpdateKeyMapping(mapping, unityLauncher, InputKey.hotkey | InputKey.start, "(%{KILL})");
 
             return mapping;
         }

@@ -196,6 +196,7 @@ namespace EmulatorLauncher
             { "wiiu", () => new CemuGenerator() },
             { "winarcadia", () => new WinArcadiaGenerator() },
             { "windows", () => new ExeLauncherGenerator() },
+            { "windows-arcade-loader", () => new WindowsArcadeLoaderGenerator() },
             { "winuae", () => new UaeGenerator() },
             { "xash3d", () => new Xash3DGenerator() },
             { "xbased", () => new XbasedGenerator() },
@@ -575,7 +576,8 @@ namespace EmulatorLauncher
 
             // Log Retrobat version && emulatorlauncher version
             string rbVersionPath = Path.Combine(Program.AppConfig.GetFullPath("retrobat"), "system", "version.info");
-            string emulatorlauncherExePath = Path.Combine(Program.AppConfig.GetFullPath("retrobat"), "emulationstation", "emulatorlauncher.exe");
+            // RGS: this build is emulatorlauncher_rgs.exe, beside emulatorlauncher.exe
+            string emulatorlauncherExePath = typeof(Program).Assembly.Location;
 
             if (File.Exists(rbVersionPath))
             {
