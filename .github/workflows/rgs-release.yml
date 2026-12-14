@@ -1,0 +1,101 @@
+# RGS: builds emulatorlauncher_rgs.exe (branch rgs) on Windows.
+# A push to rgs (or a pull request to it) builds and keeps the package as a workflow artifact;
+# a tag rgs-<version> (rgs-2026.12.14, rgs-2026.12.14.2) also publishes it as a GitHub release.
+name: rgs-release
+
+on:
+  push:
+    branches: [rgs]
+    tags: ['rgs-*']
+  pull_request:
+    branches: [rgs]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # .NET Framework 4.0 targeting pack: no longer installed with Visual Studio 2022
+  REFASM_VERSION: 1.0.3
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: .NET Framework 4.0 reference assemblies
+        shell: pwsh
+        run: |
+          nuget install Microsoft.NETFramework.ReferenceAssemblies.net40 -Version $env:REFASM_VERSION -OutputDirectory "$env:RUNNER_TEMP\refasm" -NonInteractive
+          $root = "$env:RUNNER_TEMP\refasm\Microsoft.NETFramework.ReferenceAssemblies.net40.$env:REFASM_VERSION\build"
+          if (-not (Test-Path "$root\.NETFramework\v4.0\mscorlib.dll")) { throw "reference assemblies not found in $root" }
+          "REFASM_ROOT=$root" >> $env:GITHUB_ENV
+
+      - name: Version
+        shell: pwsh
+        run: |
+          # rgs-2026.12.14 -> 2026.12.14.<run number>; rgs-2026.12.14.2 -> 2026.12.14.2; branch builds 0.0.0.<run number>
+          $version = "0.0.0.$env:GITHUB_RUN_NUMBER"
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $tagVersion = $env:GITHUB_REF_NAME -replace '^rgs-v?', ''
+            if ($tagVersion -notmatch '^\d+(\.\d+){1,3}$') { throw "tag $env:GITHUB_REF_NAME: expected rgs-<major>.<minor>[.<build>[.<revision>]]" }
+            $parts = @($tagVersion.Split('.'))
+            if ($parts.Count -lt 4) { $parts += @('0') * (3 - $parts.Count) + @($env:GITHUB_RUN_NUMBER) }
+            $version = ($parts | Select-Object -First 4) -join '.'
+          }
+          $file = 'emulatorLauncher\Properties\AssemblyInfo.cs'
+          $text = [IO.File]::ReadAllText($file)
+          $text = $text -replace 'AssemblyVersion\("[^"]*"\)', "AssemblyVersion(""$version"")" -replace 'AssemblyFileVersion\("[^"]*"\)', "AssemblyFileVersion(""$version"")"
+          [IO.File]::WriteAllText($file, $text, (New-Object Text.UTF8Encoding $true))
+          "VERSION=$version" >> $env:GITHUB_ENV
+          Write-Host "version $version"
+
+      - name: Build
+        shell: pwsh
+        run: |
+          # SolutionDir: the post-build ILMerge (ILMerge.exe at the repository root) merges SharpDX
+          # into EmulatorLauncher.Common.dll, then SQLite and EmulatorLauncher.Common.dll into the exe.
+          # TargetFrameworkProfile empty: the full 4.0 reference assemblies (no Client profile there).
+          msbuild emulatorLauncher\emulatorLauncher.csproj /m /nologo /v:minimal `
+            /p:Configuration=Release /p:Platform=AnyCPU `
+            "/p:SolutionDir=$env:GITHUB_WORKSPACE\" `
+            "/p:TargetFrameworkRootPath=$env:REFASM_ROOT" `
+            /p:TargetFrameworkProfile=
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package
+        # Windows PowerShell (.NET Framework): reads the .NET Framework exe's references
+        shell: powershell
+        run: |
+          $exe = 'emulatorLauncher\bin\Release\emulatorlauncher_rgs.exe'
+          if (-not (Test-Path $exe)) { throw "$exe not built" }
+          # EmulatorLauncher.Common merged in: the exe must not need it beside it
+          $refs = [Reflection.Assembly]::LoadFile((Resolve-Path $exe)).GetReferencedAssemblies().Name
+          if ($refs -contains 'EmulatorLauncher.Common') { throw "EmulatorLauncher.Common is not merged into $exe" }
+
+          # the RetroBat folder layout
+          $pkg = "$env:RUNNER_TEMP\pkg"
+          New-Item -ItemType Directory -Force "$pkg\emulationstation\.emulationstation" | Out-Null
+          Copy-Item $exe "$pkg\emulationstation\"
+          Copy-Item rgs\emulationstation\*.cfg "$pkg\emulationstation\.emulationstation\"
+          Copy-Item rgs\README.md "$pkg\README-rgs.md"
+          $name = if ($env:GITHUB_REF_TYPE -eq 'tag') { "emulatorlauncher_rgs-$env:GITHUB_REF_NAME" } else { "emulatorlauncher_rgs-$env:VERSION" }
+          Compress-Archive -Path "$pkg\*" -DestinationPath "$name.zip"
+          "PACKAGE=$name.zip" >> $env:GITHUB_ENV
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emulatorlauncher_rgs-${{ env.VERSION }}
+          path: ${{ env.PACKAGE }}
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: emulatorlauncher_rgs ${{ github.ref_name }}
+          files: ${{ env.PACKAGE }}
+          generate_release_notes: true
+          make_latest: true
