@@ -1,4 +1,4 @@
-# RGS: builds emulatorlauncher_rgs.exe (branch rgs) on Windows.
+# RGS: builds emulatorlauncher-pixn.exe (branch rgs) on Windows.
 # A push to rgs (or a pull request to it) builds and keeps the package as a workflow artifact;
 # a tag rgs-<version> (rgs-2026.12.14, rgs-2026.12.14.2) also publishes it as a GitHub release.
 name: rgs-release
@@ -70,7 +70,7 @@ jobs:
         # Windows PowerShell (.NET Framework): reads the .NET Framework exe's references
         shell: powershell
         run: |
-          $exe = 'emulatorLauncher\bin\Release\emulatorlauncher_rgs.exe'
+          $exe = 'emulatorLauncher\bin\Release\emulatorlauncher-pixn.exe'
           if (-not (Test-Path $exe)) { throw "$exe not built" }
           # EmulatorLauncher.Common merged in: the exe must not need it beside it
           $refs = [Reflection.Assembly]::LoadFile((Resolve-Path $exe)).GetReferencedAssemblies().Name
@@ -81,21 +81,21 @@ jobs:
           New-Item -ItemType Directory -Force "$pkg\emulationstation\.emulationstation" | Out-Null
           Copy-Item $exe "$pkg\emulationstation\"
           Copy-Item rgs\emulationstation\*.cfg "$pkg\emulationstation\.emulationstation\"
-          Copy-Item rgs\README.md "$pkg\README-rgs.md"
-          $name = if ($env:GITHUB_REF_TYPE -eq 'tag') { "emulatorlauncher_rgs-$env:GITHUB_REF_NAME" } else { "emulatorlauncher_rgs-$env:VERSION" }
+          Copy-Item rgs\README.md "$pkg\README-pixn.md"
+          $name = if ($env:GITHUB_REF_TYPE -eq 'tag') { "emulatorlauncher-pixn-$env:GITHUB_REF_NAME" } else { "emulatorlauncher-pixn-$env:VERSION" }
           Compress-Archive -Path "$pkg\*" -DestinationPath "$name.zip"
           "PACKAGE=$name.zip" >> $env:GITHUB_ENV
 
       - uses: actions/upload-artifact@v4
         with:
-          name: emulatorlauncher_rgs-${{ env.VERSION }}
+          name: emulatorlauncher-pixn-${{ env.VERSION }}
           path: ${{ env.PACKAGE }}
 
       - name: Release
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          name: emulatorlauncher_rgs ${{ github.ref_name }}
+          name: emulatorlauncher-pixn ${{ github.ref_name }}
           files: ${{ env.PACKAGE }}
           generate_release_notes: true
           make_latest: true

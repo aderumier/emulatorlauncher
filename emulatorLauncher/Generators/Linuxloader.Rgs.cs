@@ -14,9 +14,10 @@ namespace EmulatorLauncher
     // the RGS linuxloader fork (branch rawthrills-windows), as the RGS Batocera generator
     // (rgs/generators/linuxloader/linuxloaderGenerator.py) runs them on Linux.
     //
-    // The emulator folder holds linuxloader.exe (32-bit games) and its ll-deps\, and
-    // linuxloader64.exe (the 64-bit g7 games: Halo, Centipede Chaos, Minecraft Dungeons,
-    // Nitro Trucks) and its ll-deps64\. The Sega Lindbergh games keep the upstream generator.
+    // ES emulator pixn-linux-arcade-loader. Its folder (emulators\pixn-linux-arcade-loader, apart
+    // from RetroBat's emulators\linuxloader) holds linuxloader.exe (32-bit games) and its ll-deps\,
+    // and linuxloader64.exe (the 64-bit g7 games: Halo, Centipede Chaos, Minecraft Dungeons,
+    // Nitro Trucks) and its ll-deps64\. The emulator linuxloader keeps the upstream generator.
     //
     // The rom is the game directory or a file in it, or the directory packed as a .squashfs
     // image: mounted with its writes kept in saves\<system>\<image name>.
@@ -26,8 +27,8 @@ namespace EmulatorLauncher
     // the generator only writes the settings file, from the ES options.
     partial class LinuxloaderGenerator
     {
-        // Systems of the upstream generator (Sega Lindbergh, its own games layout).
-        private static readonly HashSet<string> _upstreamSystems = new HashSet<string>(StringComparer.InvariantCultureIgnoreCase) { "lindbergh" };
+        // The ES emulator name, also the folder of the fork (emulators\pixn-linux-arcade-loader).
+        private const string RgsEmulator = "pixn-linux-arcade-loader";
 
         // Game kinds run by linuxloader64.exe.
         private static readonly HashSet<string> _kinds64 = new HashSet<string>() { "halo", "centipede", "minecraft", "nitrotrucks" };
@@ -35,14 +36,9 @@ namespace EmulatorLauncher
         // Game kinds aimed with guns or a mouse.
         private static readonly HashSet<string> _gunKinds = new HashSet<string>() { "gun", "halo", "ghostbusters", "dond" };
 
-        private static bool IsRgsSystem(string system)
-        {
-            return !_upstreamSystems.Contains(system);
-        }
-
         private ProcessStartInfo GenerateRgs(string system, string emulator, string rom, ScreenResolution resolution)
         {
-            string path = AppConfig.GetFullPath("linuxloader");
+            string path = AppConfig.GetFullPath(RgsEmulator);
             _path = path;
             if (string.IsNullOrEmpty(path))
                 return null;
@@ -56,7 +52,7 @@ namespace EmulatorLauncher
             string exe = Path.Combine(path, _kinds64.Contains(kind) ? "linuxloader64.exe" : "linuxloader.exe");
             if (!File.Exists(exe))
             {
-                SimpleLogger.Instance.Error("[Generator] linuxloader: " + exe + " not found.");
+                SimpleLogger.Instance.Error("[Generator] " + RgsEmulator + ": " + exe + " not found.");
                 return null;
             }
 
@@ -76,7 +72,7 @@ namespace EmulatorLauncher
 
             SimpleLogger.Instance.Info("[Generator] linuxloader (RGS): " + romName + " kind " + kind + ", game " + gameDir);
 
-            string configFile = Path.Combine(path, "linuxloader_rgs.ini");
+            string configFile = Path.Combine(path, "linuxloader_pixn.ini");
             WriteRgsConfig(configFile, kind, romName, resolution);
 
             var args = new List<string>

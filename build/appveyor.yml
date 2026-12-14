@@ -11,8 +11,8 @@ build:
   project: batocera-ports.sln
   verbosity: minimal
 after_build:
-- copy emulatorLauncher\bin\Release\emulatorlauncher_rgs.exe .
-- 7z a batocera-ports.zip emulatorlauncher_rgs.exe
+- copy emulatorLauncher\bin\Release\emulatorlauncher-pixn.exe .
+- 7z a batocera-ports.zip emulatorlauncher-pixn.exe
 - copy batocera-retroachievements-info\bin\Release\batocera-retroachievements-info.exe .
 - 7z a batocera-ports.zip batocera-retroachievements-info.exe
 - copy batocera-systems\bin\Release\batocera-systems.exe .

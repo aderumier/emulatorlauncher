@@ -125,7 +125,7 @@ namespace EmulatorLauncher.Common.Joysticks
 
                     var psi = new ProcessStartInfo();
                     psi.FileName = System.Reflection.Assembly.GetEntryAssembly().Location;
-                    // emulatorlauncher.exe, or a build of it under another name (emulatorlauncher_rgs.exe)
+                    // emulatorlauncher.exe, or a build of it under another name (emulatorlauncher-pixn.exe)
                     if (System.IO.Path.GetFileNameWithoutExtension(psi.FileName).ToLowerInvariant().StartsWith("emulatorlauncher"))
                     {
                         psi.Arguments = "-queryxinputinfo \"" + path + "\"";

@@ -114,6 +114,7 @@ namespace EmulatorLauncher
             { "libretro", () => new LibRetroGenerator() },
             { "lime3ds", () => new Lime3dsGenerator() },
             { "linuxloader", () => new LinuxloaderGenerator() },
+            { "pixn-linux-arcade-loader", () => new LinuxloaderGenerator() },
             { "love", () => new LoveGenerator() },
             { "m2emulator", () => new Model2Generator() },
             { "magicengine", () => new MagicEngineGenerator() },
@@ -196,7 +197,7 @@ namespace EmulatorLauncher
             { "wiiu", () => new CemuGenerator() },
             { "winarcadia", () => new WinArcadiaGenerator() },
             { "windows", () => new ExeLauncherGenerator() },
-            { "windows-arcade-loader", () => new WindowsArcadeLoaderGenerator() },
+            { "pixn-windows-arcade-loader", () => new WindowsArcadeLoaderGenerator() },
             { "winuae", () => new UaeGenerator() },
             { "xash3d", () => new Xash3DGenerator() },
             { "xbased", () => new XbasedGenerator() },
@@ -576,7 +577,7 @@ namespace EmulatorLauncher
 
             // Log Retrobat version && emulatorlauncher version
             string rbVersionPath = Path.Combine(Program.AppConfig.GetFullPath("retrobat"), "system", "version.info");
-            // RGS: this build is emulatorlauncher_rgs.exe, beside emulatorlauncher.exe
+            // Pixn: this build is emulatorlauncher-pixn.exe, beside emulatorlauncher.exe
             string emulatorlauncherExePath = typeof(Program).Assembly.Location;
 
             if (File.Exists(rbVersionPath))

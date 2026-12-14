@@ -25,20 +25,20 @@ namespace EmulatorLauncher
     // profile: only the options set in ES, so a game's own setting stays unless the user picks
     // another.
     //
-    // Layout of the emulator folder (emulators\windows-arcade-loader):
+    // Layout of the emulator folder (emulators\pixn-windows-arcade-loader):
     //   arcade-launcher.exe, mount.exe, payloads\, systemprofiles\, launcher.yaml, userprofiles\
     class WindowsArcadeLoaderGenerator : Generator
     {
         public override ProcessStartInfo Generate(string system, string emulator, string core, string rom, string playersControllers, ScreenResolution resolution)
         {
-            string path = AppConfig.GetFullPath("windows-arcade-loader");
+            string path = AppConfig.GetFullPath("pixn-windows-arcade-loader");
             if (string.IsNullOrEmpty(path))
                 return null;
 
             string exe = Path.Combine(path, "arcade-launcher.exe");
             if (!File.Exists(exe))
             {
-                SimpleLogger.Instance.Error("[Generator] windows-arcade-loader: " + exe + " not found.");
+                SimpleLogger.Instance.Error("[Generator] pixn-windows-arcade-loader: " + exe + " not found.");
                 return null;
             }
 
@@ -121,11 +121,11 @@ namespace EmulatorLauncher
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(layer));
                 File.WriteAllText(layer, string.Join("\n", lines) + "\n");
-                SimpleLogger.Instance.Info("[Generator] windows-arcade-loader options " + layer + ":\r\n" + string.Join("\r\n", lines));
+                SimpleLogger.Instance.Info("[Generator] pixn-windows-arcade-loader options " + layer + ":\r\n" + string.Join("\r\n", lines));
             }
             catch (Exception ex)
             {
-                SimpleLogger.Instance.Error("[Generator] windows-arcade-loader: unable to write " + layer + ": " + ex.Message);
+                SimpleLogger.Instance.Error("[Generator] pixn-windows-arcade-loader: unable to write " + layer + ": " + ex.Message);
                 layer = null;
             }
 
@@ -212,7 +212,7 @@ namespace EmulatorLauncher
             if (launcher == null || launcher.HasExited)
                 return;
 
-            SimpleLogger.Instance.Info("[Generator] windows-arcade-loader: exit, killing the game.");
+            SimpleLogger.Instance.Info("[Generator] pixn-windows-arcade-loader: exit, killing the game.");
             foreach (var pid in ProcessExtensions.GetChildrenProcessIds(launcher.Id).Reverse())
             {
                 try
