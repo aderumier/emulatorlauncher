@@ -59,8 +59,10 @@ jobs:
           # SolutionDir: the post-build ILMerge (ILMerge.exe at the repository root) merges SharpDX
           # into EmulatorLauncher.Common.dll, then SQLite and EmulatorLauncher.Common.dll into the exe.
           # TargetFrameworkProfile empty: the full 4.0 reference assemblies (no Client profile there).
+          # PlatformTarget x64: RetroBat is 64-bit (its emulationstation\SDL2.dll is x64); Release|AnyCPU
+          # alone gives an x86 exe, which fails on SDL2.dll with a BadImageFormatException.
           msbuild emulatorLauncher\emulatorLauncher.csproj /m /nologo /v:minimal `
-            /p:Configuration=Release /p:Platform=AnyCPU `
+            /p:Configuration=Release /p:Platform=AnyCPU /p:PlatformTarget=x64 `
             "/p:SolutionDir=$env:GITHUB_WORKSPACE\" `
             "/p:TargetFrameworkRootPath=$env:REFASM_ROOT" `
             /p:TargetFrameworkProfile=
@@ -75,6 +77,9 @@ jobs:
           # EmulatorLauncher.Common merged in: the exe must not need it beside it
           $refs = [Reflection.Assembly]::LoadFile((Resolve-Path $exe)).GetReferencedAssemblies().Name
           if ($refs -contains 'EmulatorLauncher.Common') { throw "EmulatorLauncher.Common is not merged into $exe" }
+          # 64-bit, as RetroBat's SDL2.dll
+          $arch = [Reflection.AssemblyName]::GetAssemblyName((Resolve-Path $exe)).ProcessorArchitecture
+          if ("$arch" -ne 'Amd64') { throw "$exe is $arch, not Amd64" }
 
           # the RetroBat folder layout
           $pkg = "$env:RUNNER_TEMP\pkg"
