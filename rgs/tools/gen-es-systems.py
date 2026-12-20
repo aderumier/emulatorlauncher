@@ -1,28 +1,21 @@
 #!/usr/bin/env python3
-"""RetroBat systems of the RGS arcade loaders, from the RGS Batocera configs.
+"""RetroBat systems of the Open Arcade loader, from the RGS Batocera configs.
 
     gen-es-systems.py <rgs Batocera>/system/configs/emulationstation > rgs/emulationstation/es_systems_pixn.cfg
 
-Every es_systems_<system>.cfg there whose emulators include linuxloader or windows-arcade-loader
-becomes a RetroBat system run by emulatorlauncher-pixn.exe, the loaders renamed
-pixn-linux-arcade-loader and pixn-windows-arcade-loader (their own emulators folders). Kept: the loaders and the emulators
-RetroBat has (libretro fbneo / mame, MAME, Demul); Wine is Linux only. A system RetroBat already
-defines (gaelco) keeps its RetroBat emulators, the loaders added after them: ES replaces a
-system's tags with those of an es_systems_*.cfg.
+Every es_systems_<system>.cfg there whose emulators include openarcadeloader becomes a RetroBat
+system run by emulatorlauncher-pixn.exe (emulator openarcadeloader, folder
+emulators\\openarcadeloader). Kept: openarcadeloader and the emulators RetroBat has (libretro
+fbneo / mame, MAME, Demul); Wine and Batocera's older linuxloader / windows-arcade-loader are left
+out. A system RetroBat already defines (gaelco) keeps its RetroBat emulators first, the loader
+after them: ES replaces a system's tags with those of an es_systems_*.cfg.
 """
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-LOADERS = ('linuxloader', 'windows-arcade-loader')
-
-# The loaders' RetroBat emulator names (and emulators\\<name> folders)
-RETROBAT_NAMES = {'linuxloader': 'pixn-linux-arcade-loader',
-                  'windows-arcade-loader': 'pixn-windows-arcade-loader'}
-
-# Linux games first: the loader ES starts by default
-LINUXLOADER_FIRST = {'rawthrills', 'igspc'}
+LOADER = 'openarcadeloader'
 
 # Systems RetroBat defines: their RetroBat emulators, kept first (templates/es_systems.cfg)
 RETROBAT_EMULATORS = {
@@ -30,6 +23,9 @@ RETROBAT_EMULATORS = {
 }
 
 LIBRETRO_CORES = {'fbneo', 'mame'}
+
+# Batocera's extensions RetroBat has no use for (Wine's)
+DROPPED_EXTENSIONS = {'.wine', '.wsquashfs'}
 
 COMMAND = ('"%HOME%\\emulatorlauncher-pixn.exe" -gameinfo %GAMEINFOXML% %CONTROLLERSCONFIG% '
            '-system %SYSTEM% -emulator %EMULATOR% -core %CORE% -rom %ROM%')
@@ -42,41 +38,41 @@ def text(system, tag):
 
 def emulators(system, name):
     found = []
+    default = None
     for emu in system.iterfind('./emulators/emulator'):
         ename = emu.get('name')
-        cores = [c.text.strip() for c in emu.iterfind('./cores/core') if c.text]
-        if ename in LOADERS:
-            found.append((RETROBAT_NAMES[ename], [RETROBAT_NAMES[ename]]))
-        elif ename == 'libretro':
-            kept = [c for c in cores if c in LIBRETRO_CORES]
-            if kept:
-                found.append(('libretro', kept))
+        cores = [c for c in emu.iterfind('./cores/core') if c.text]
+        is_default = any(c.get('default') == 'true' for c in cores)
+        names = [c.text.strip() for c in cores]
+        if ename == LOADER:
+            entry = (LOADER, [LOADER])
+        elif ename == 'libretro' and any(c in LIBRETRO_CORES for c in names):
+            entry = ('libretro', [c for c in names if c in LIBRETRO_CORES])
         elif ename == 'mame':
-            found.append(('mame64', []))
-    order = [RETROBAT_NAMES[l] for l in LOADERS]
-    loaders = [e for e in found if e[0] in order]
-    others = [e for e in found if e[0] not in order]
-    loaders.sort(key=lambda e: order.index(e[0]) if name in LINUXLOADER_FIRST else -order.index(e[0]))
+            entry = ('mame64', [])
+        else:
+            continue
+        found.append(entry)
+        if is_default and default is None:
+            default = entry
+    loader = [e for e in found if e[0] == LOADER]
     if name in RETROBAT_EMULATORS:
-        return RETROBAT_EMULATORS[name] + loaders
-    if others:
-        return others + loaders
-    return loaders
+        return RETROBAT_EMULATORS[name] + loader
+    # Batocera's default first (the core marked default="true"), else the loader
+    first = default or (loader[0] if loader else None)
+    return ([first] if first else []) + [e for e in found if e is not first]
 
 
 def extensions(system, emus):
-    names = {e[0] for e in emus}
-    exts = ['.pc', '.squashfs']
-    if RETROBAT_NAMES['windows-arcade-loader'] in names:
-        exts.append('.windowsloader')
-    if names & {'libretro', 'mame64', 'demul'}:
-        exts = ['.zip', '.7z'] + exts
+    exts = [e for e in text(system, 'extension').split() if e not in DROPPED_EXTENSIONS]
+    if {e[0] for e in emus} & {'libretro', 'mame64', 'demul'}:
+        exts = [e for e in ('.zip', '.7z') if e not in exts] + exts
     return ' '.join(exts)
 
 
 def main(src: Path):
     out = ['<?xml version="1.0" encoding="UTF-8"?>',
-           '<!-- RGS: the custom arcade systems of the Pixn arcade loaders, run by emulatorlauncher-pixn.exe.',
+           '<!-- Pixn: the arcade systems of the Open Arcade loader, run by emulatorlauncher-pixn.exe.',
            '     Generated by rgs/tools/gen-es-systems.py from the RGS Batocera es_systems_*.cfg. -->',
            '<systemList>']
     for cfg in sorted(src.glob('es_systems_*.cfg')):
@@ -86,7 +82,7 @@ def main(src: Path):
             print(f'{cfg.name}: skipped, {e}', file=sys.stderr)
             continue
         for system in root.iterfind('system'):
-            if not any(e.get('name') in LOADERS for e in system.iterfind('./emulators/emulator')):
+            if not any(e.get('name') == LOADER for e in system.iterfind('./emulators/emulator')):
                 continue
             name = text(system, 'name')
             emus = emulators(system, name)

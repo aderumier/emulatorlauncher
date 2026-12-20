@@ -467,9 +467,6 @@
     <Compile Include="Generators\Linuxloader.Wheels.cs">
       <DependentUpon>Linuxloader.Generator.cs</DependentUpon>
     </Compile>
-    <Compile Include="Generators\Linuxloader.Rgs.cs">
-      <DependentUpon>Linuxloader.Generator.cs</DependentUpon>
-    </Compile>
     <Compile Include="Generators\Love.Generator.cs" />
     <Compile Include="Generators\MagicEngine.Generator.cs" />
     <Compile Include="Generators\MagicEngine.Controllers.cs">
@@ -717,7 +714,7 @@
       <DependentUpon>VPinball.Generator.cs</DependentUpon>
     </Compile>
     <Compile Include="Generators\WinArcadia.Generator.cs" />
-    <Compile Include="Generators\WindowsArcadeLoader.Generator.cs" />
+    <Compile Include="Generators\OpenArcadeLoader.Generator.cs" />
     <Compile Include="Generators\Xbased.Generator.cs" />
     <Compile Include="Generators\Xbased.Controllers.cs">
       <DependentUpon>Xbased.Generator.cs</DependentUpon>

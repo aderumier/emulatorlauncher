@@ -10,44 +10,52 @@ using System.Linq;
 
 namespace EmulatorLauncher
 {
-    // RGS: Windows arcade games (Taito Type X / X2, NESiCAxLive, Global VR, Namco ES3, Sega
-    // RingEdge, Konami e-Amusement PC...) through the Windows Arcade Loader, as the RGS Batocera
-    // generator (rgs/generators/windows-arcade-loader/windowsArcadeLoaderGenerator.py) runs them.
+    // Pixn: the arcade games of the Open Arcade loader, as the RGS Batocera generator
+    // (rgs/generators/openarcadeloader/openArcadeLoaderGenerator.py) runs them.
     //
-    // arcade-launcher.exe (native Windows build: WINDOWS_LAUNCHER=1 ./build.sh) runs the game
-    // with its system's I/O emulated by the payload DLLs and maps the pads, keyboards and guns
-    // itself, as the game's profile says (systemprofiles\<system>\<gameid>.yaml).
+    // arcade-loader.exe (release open-arcade-loader-win64.zip) runs each game as its dump says:
+    // a Windows game (Taito Type X / X2, NESiCAxLive, RingEdge, Namco ES3, Konami PC...:
+    // <gameid>.windowsloader) with its system's I/O emulated by the payload DLLs, a Linux game
+    // (Raw Thrills, Global VR, IGS, Gaelco...: <gameid>.linuxloader) through its own
+    // linuxloader\linuxloader.exe. Either way the launcher reads the pads, keyboards, wheels and
+    // guns itself, as the game's profile says (systemprofiles\<system>\<gameid>.yaml).
     //
-    // The rom is a game dump directory holding <gameid>.windowsloader (ES lists that file), or
-    // the dump packed as a .squashfs image: the launcher mounts it itself (mount.exe, WinFsp).
+    // The rom is a game dump directory holding its dump file (ES may list that file), or the
+    // dump packed as a .squashfs image: the launcher mounts it itself (mount.exe, WinFsp).
     //
     // The ES options are written as an extra profile layer (--profile), merged over the game's
     // profile: only the options set in ES, so a game's own setting stays unless the user picks
     // another.
     //
-    // Layout of the emulator folder (emulators\pixn-windows-arcade-loader):
-    //   arcade-launcher.exe, mount.exe, payloads\, systemprofiles\, launcher.yaml, userprofiles\
-    class WindowsArcadeLoaderGenerator : Generator
+    // Layout of the emulator folder (emulators\openarcadeloader, the zip's openarcadeloader\):
+    //   arcade-loader.exe, mount.exe, payloads\, systemprofiles\, linuxloader\, launcher.yaml,
+    //   userprofiles\ (the GUI's profiles, and es-options.yaml written here)
+    class OpenArcadeLoaderGenerator : Generator
     {
+        private const string Name = "openarcadeloader";
+
         public override ProcessStartInfo Generate(string system, string emulator, string core, string rom, string playersControllers, ScreenResolution resolution)
         {
-            string path = AppConfig.GetFullPath("pixn-windows-arcade-loader");
+            string path = AppConfig.GetFullPath(Name);
             if (string.IsNullOrEmpty(path))
-                return null;
-
-            string exe = Path.Combine(path, "arcade-launcher.exe");
-            if (!File.Exists(exe))
             {
-                SimpleLogger.Instance.Error("[Generator] pixn-windows-arcade-loader: " + exe + " not found.");
+                SimpleLogger.Instance.Error("[Generator] " + Name + ": no emulators\\" + Name + " folder.");
                 return null;
             }
 
-            // A dump directory (<name>.pc): its <gameid>.windowsloader file
+            string exe = Path.Combine(path, "arcade-loader.exe");
+            if (!File.Exists(exe))
+            {
+                SimpleLogger.Instance.Error("[Generator] " + Name + ": " + exe + " not found.");
+                return null;
+            }
+
+            // A dump directory (<name>.pc): its <gameid>.windowsloader or <gameid>.linuxloader file
             if (Directory.Exists(rom))
             {
-                string dumpFile = Directory.GetFiles(rom, "*.windowsloader").OrderBy(f => f).FirstOrDefault();
+                string dumpFile = Directory.GetFiles(rom, "*.windowsloader").Concat(Directory.GetFiles(rom, "*.linuxloader")).OrderBy(f => f).FirstOrDefault();
                 if (dumpFile == null)
-                    throw new ApplicationException("No .windowsloader file in " + rom);
+                    throw new ApplicationException("No .windowsloader nor .linuxloader file in " + rom);
                 rom = dumpFile;
             }
 
@@ -110,6 +118,15 @@ namespace EmulatorLauncher
             if (freeplay == "0" || freeplay == "1")
                 env.Add("WAL_FREEPLAY: " + YamlString(freeplay));
 
+            // two linked instances, for the games whose profile can run split screen
+            string splitscreen = SystemConfig["wal_splitscreen"];
+            if (splitscreen == "off" || splitscreen == "vertical" || splitscreen == "horizontal" || splitscreen == "monitors")
+                env.Add("WAL_SPLITSCREEN: " + YamlString(splitscreen));
+
+            string players = SystemConfig["wal_splitscreen_players"];
+            if (players == "2" || players == "3" || players == "4")
+                env.Add("WAL_SPLITSCREEN_PLAYERS: " + YamlString(players));
+
             var lines = new List<string>(top);
             lines.Add("input:");
             lines.AddRange(input.Select(l => "  " + l));
@@ -121,11 +138,11 @@ namespace EmulatorLauncher
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(layer));
                 File.WriteAllText(layer, string.Join("\n", lines) + "\n");
-                SimpleLogger.Instance.Info("[Generator] pixn-windows-arcade-loader options " + layer + ":\r\n" + string.Join("\r\n", lines));
+                SimpleLogger.Instance.Info("[Generator] " + Name + " options " + layer + ":\r\n" + string.Join("\r\n", lines));
             }
             catch (Exception ex)
             {
-                SimpleLogger.Instance.Error("[Generator] pixn-windows-arcade-loader: unable to write " + layer + ": " + ex.Message);
+                SimpleLogger.Instance.Error("[Generator] " + Name + ": unable to write " + layer + ": " + ex.Message);
                 layer = null;
             }
 
@@ -150,7 +167,7 @@ namespace EmulatorLauncher
             if (!string.IsNullOrEmpty(pads))
                 psi.EnvironmentVariables["WAL_PLAYER_PADS"] = pads;
 
-            // the payload draws the Sinden frame itself
+            // the launcher draws the Sinden frame itself
             SystemConfig["forceNoBezel"] = "1";
 
             return psi;
@@ -212,7 +229,7 @@ namespace EmulatorLauncher
             if (launcher == null || launcher.HasExited)
                 return;
 
-            SimpleLogger.Instance.Info("[Generator] pixn-windows-arcade-loader: exit, killing the game.");
+            SimpleLogger.Instance.Info("[Generator] " + Name + ": exit, killing the game.");
             foreach (var pid in ProcessExtensions.GetChildrenProcessIds(launcher.Id).Reverse())
             {
                 try
