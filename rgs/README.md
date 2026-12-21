@@ -65,3 +65,13 @@ Hotkey + Start kills the game; the launcher then unmounts the image and quits.
 
 Sinden guns: `Lightgun.exe` is started when a Sinden is plugged in, and the launcher draws the
 border itself.
+
+## Bezels
+
+The launcher draws the bezels itself (RetroBat's are off for this emulator). By default a game
+shows its profile's bezel. A game's own bezel image replaces it, passed with `--bezel`: the
+gamelist's bezel, else `<set>\games\<system>\<rom>.png` or `<set>\games\<rom>.png` in
+`decorations\` then `system\decorations\` (`<set>`: the DECORATION setting; any set when it is
+unset; none with "none"). The system and default bezels are not used: each game's picture has
+its own shape. The BEZEL option set to Off passes `--no-bezel`: plain black around the picture.
+Both need a launcher newer than v0.20; Linux loader games have no bezel.

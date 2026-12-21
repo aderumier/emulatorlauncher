@@ -50,6 +50,9 @@ namespace EmulatorLauncher
                 return null;
             }
 
+            // the game's name for its bezel: the dump directory's, else the file's (image, dump file)
+            string romName = Directory.Exists(rom) ? Path.GetFileName(rom.TrimEnd('\\', '/')) : Path.GetFileNameWithoutExtension(rom);
+
             // A dump directory (<name>.pc): its <gameid>.windowsloader or <gameid>.linuxloader file
             if (Directory.Exists(rom))
             {
@@ -153,6 +156,21 @@ namespace EmulatorLauncher
                 args.Add("\"" + layer + "\"");
             }
 
+            // BEZEL off: black around the picture (neither the profile's bezel nor a custom one);
+            // else the game's own bezel from the decorations, over the profile's
+            if (SystemConfig["wal_bezel"] == "0")
+                args.Add("--no-bezel");
+            else
+            {
+                string bezel = GameBezel(system, romName);
+                if (bezel != null)
+                {
+                    SimpleLogger.Instance.Info("[Generator] " + Name + ": custom bezel " + bezel);
+                    args.Add("--bezel");
+                    args.Add("\"" + bezel + "\"");
+                }
+            }
+
             var psi = new ProcessStartInfo()
             {
                 FileName = exe,
@@ -171,6 +189,54 @@ namespace EmulatorLauncher
             SystemConfig["forceNoBezel"] = "1";
 
             return psi;
+        }
+
+        /// <summary>
+        /// The user's own bezel for this game, as Batocera's generator finds it: the gamelist's bezel
+        /// (when no decoration set is chosen), else <set>\games\<system>\<rom>.png or
+        /// <set>\games\<rom>.png in decorations\ then system\decorations\. <set>: the DECORATION
+        /// setting, unset: any set holding one, "none": no custom bezel. The system and default
+        /// bezels are not used: a game's picture is its own shape (4:3, 16:9, portrait...).
+        /// </summary>
+        private string GameBezel(string system, string romName)
+        {
+            string set = SystemConfig["bezel"];
+            if (set == "none")
+                return null;
+
+            if (string.IsNullOrEmpty(set) && Program.CurrentGame != null && !string.IsNullOrEmpty(Program.CurrentGame.Bezel) && File.Exists(Program.CurrentGame.Bezel))
+                return Path.GetFullPath(Program.CurrentGame.Bezel);
+
+            var roots = new List<string>();
+            foreach (var key in new[] { "decorations", "system.decorations" })
+            {
+                string root = AppConfig.GetFullPath(key);
+                if (!string.IsNullOrEmpty(root) && Directory.Exists(root) && !roots.Contains(root, StringComparer.OrdinalIgnoreCase))
+                    roots.Add(root);
+            }
+
+            var sets = new List<string>();
+            foreach (var root in roots)
+            {
+                if (!string.IsNullOrEmpty(set))
+                    sets.Add(Path.Combine(root, set));
+                else
+                {
+                    try { sets.AddRange(Directory.GetDirectories(root).OrderBy(d => d, StringComparer.OrdinalIgnoreCase)); }
+                    catch { }
+                }
+            }
+
+            foreach (var dir in sets)
+            {
+                foreach (var png in new[] { Path.Combine(dir, "games", system, romName + ".png"), Path.Combine(dir, "games", romName + ".png") })
+                {
+                    if (File.Exists(png))
+                        return Path.GetFullPath(png);
+                }
+            }
+
+            return null;
         }
 
         private static string PlayerPads()
